@@ -56,6 +56,9 @@ jobs:
       # publica con la web: sus tests, antes de publicarla.
       - run: node --test proxy/*.test.mjs
 
+      # Las programadas (--si-falta) no hacen nada si la web ya tiene la pasada o
+      # si aún no puede existir: GitHub las lanza con horas de retraso y la de
+      # las 17:40 puede cruzar la medianoche. Las manuales lo intentan siempre.
       - name: Generar
         id: generar
         env:

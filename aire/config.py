@@ -1,5 +1,7 @@
 """Lo que no cambia de un día para otro: la rejilla, los cuadros y las variables."""
 
+import datetime as dt
+
 # Versión del formato de los ficheros. Va en la ruta (/v1/…): si un día cambia
 # el formato, se publica /v2/ al lado y las versiones viejas de la app siguen
 # leyendo lo suyo.
@@ -26,6 +28,12 @@ CUADRO = 5
 # las 08:30 UTC.
 HORAS = 97
 DIAS_PASADOS = 7
+
+# Desde esta hora (UTC) ya tiene que estar la pasada de las 00 UTC del día: la
+# europea, completa a las 08:30, y la global, garantizada a las 10:00. Antes, las
+# ejecuciones con --si-falta no lo intentan. No vale 08:30: hasta las 10:00 el día
+# podría salir con la global de ayer, y las de repuesto ya no lo mejorarían.
+HORA_PASADA = dt.time(10, 0)
 
 # Variables de salida, con los nombres de Open-Meteo, que son los que usa la
 # app, y el factor por el que se multiplican antes de redondear a entero.

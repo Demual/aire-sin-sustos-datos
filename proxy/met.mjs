@@ -95,9 +95,7 @@ const CADUCIDAD_POR_DEFECTO_S = 30 * 60;
 
 // Cuando MET falla, en este tiempo nadie vuelve a llamarle por ese punto: se
 // da la última copia, o un 503 si no la hay. Con un 429 o un 403 se frena todo
-// el centro de datos (S2), lo que diga su Retry-After y al menos esto. La app,
-// por ahora, no hace caso de Retry-After y vuelve a pedir al abrirse: le
-// contesta la marca, sin llamar a MET (A2, pendiente para la 1.0.4).
+// el centro de datos (S2), lo que diga su Retry-After y al menos esto.
 const REINTENTO_S = 10 * 60;
 
 const RAIZ = 'https://aire-sin-sustos.pages.dev';
