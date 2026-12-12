@@ -157,12 +157,16 @@ respuesta rota.
    `CLOUDFLARE_ACCOUNT_ID`.
 
 `.github/workflows/diaria.yml` se ejecuta a las 10:15 UTC y, de repuesto, a
-las 12:30, 14:45 y 17:40 UTC, que no hacen nada si la web ya tiene la pasada
-del día: GitHub no garantiza las tareas programadas, y el 27/09/2026 no lanzó
-ninguna de las dos primeras. Y como las lanza con horas de retraso, la de las
-17:40 puede cruzar la medianoche: antes de las 10:00 UTC, cuando la pasada del
-día nuevo aún no puede estar, termina en verde sin publicar y sin llamar a
-Copernicus (al lanzarla a mano no se mira la hora). Después
+las 14:45, 18:40, 22:30, 02:30 y 06:30 UTC, repartidas por el día. GitHub no
+garantiza las tareas programadas (el 27/09/2026 no lanzó dos) y las lanza con
+horas de retraso: del 09 al 12/12/2026 llegaron con 14-15 h, todas de
+madrugada, y la web se quedó cuatro días en la pasada del 08/12. Por eso cada
+programada genera la pasada más reciente que ya existe: la del día desde las
+10:00 UTC y, antes, la de ayer; si la web ya la tiene, termina en un par de
+minutos sin llamar a Copernicus (al lanzarla a mano se genera siempre la del
+día). Al terminar, `aire/al_dia.py` comprueba la web: si su pasada tiene más
+de 36 h (la más reciente posible nunca pasa de 34), la tarea sale en rojo y
+GitHub avisa por correo. Después
 de publicar borra las publicaciones viejas de Cloudflare (`aire/despliegues.py`):
 cada una son unos 280 MB y se guardan todas. Se quedan las tres últimas, para
 poder volver atrás si una sale mal, y la que esté en marcha; al lanzarla a mano

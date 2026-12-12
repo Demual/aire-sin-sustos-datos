@@ -24,16 +24,28 @@ from . import archivo, config as c, cuadros, descarga, lectura
 _BASE = pathlib.Path(__file__).resolve().parent.parent / "sitio_base"
 
 
-def _ya_publicado(dia: dt.date, sitio: str | None) -> bool:
-    """Si la web ya tiene la pasada de hoy (para la ejecución de repuesto)."""
+def info_de_la_web(sitio: str) -> dict:
+    """El `info.json` que está publicado. La consulta lleva la hora para que
+    ninguna caché dé uno viejo: la web los sirve con media hora de caché."""
+    url = f"{sitio.rstrip('/')}/v{c.VERSION}/info.json?t={int(time.time())}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": c.AGENTE}), timeout=30) as r:
+        return json.load(r)
+
+
+def pasada_de(info: dict) -> dt.datetime:
+    """La hora de la pasada de un `info.json` («2026-12-08T00:00Z»)."""
+    return dt.datetime.strptime(info["run"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=dt.timezone.utc)
+
+
+def _pasada_en_la_web(sitio: str | None) -> dt.date | None:
+    """El día de la pasada que tiene la web, o None si no se sabe: sin web o
+    sin respuesta se genera igual, que es lo seguro."""
     if not sitio:
-        return False
-    url = f"{sitio.rstrip('/')}/v{c.VERSION}/info.json"
+        return None
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": c.AGENTE}), timeout=30) as r:
-            return json.load(r).get("run", "").startswith(dia.isoformat())
+        return pasada_de(info_de_la_web(sitio)).date()
     except Exception:
-        return False
+        return None
 
 
 def _pasada_lista(dia: dt.date, ahora: dt.datetime) -> bool:
@@ -115,22 +127,37 @@ def main(argv: list[str] | None = None, ahora: dt.datetime | None = None) -> int
     p.add_argument("--salida", type=pathlib.Path, default=pathlib.Path("sitio"))
     p.add_argument("--datos", type=pathlib.Path, help="carpeta para las descargas (por defecto, una temporal)")
     p.add_argument("--archivo", default=os.environ.get("SITIO_URL"), help="carpeta o web con los días pasados")
-    p.add_argument("--si-falta", action="store_true", help="no hacer nada si la web ya tiene la pasada del día o si aún no puede existir")
+    p.add_argument(
+        "--si-falta",
+        action="store_true",
+        help="generar la pasada más reciente que ya exista (la de ayer, antes de su hora) "
+        "y no hacer nada si la web ya la tiene",
+    )
     a = p.parse_args(argv)
 
     ahora = ahora or dt.datetime.now(dt.timezone.utc)
     dia = a.fecha or ahora.date()
-    # GitHub lanza las programadas con horas de retraso: la de las 17:40 UTC puede
-    # cruzar la medianoche, cuando la pasada del día nuevo aún no existe y
-    # Copernicus contesta 400. La siguiente, ya de día, la genera.
-    if a.si_falta and not _pasada_lista(dia, ahora):
-        print(f"La pasada del {dia} no estará lista hasta las {c.HORA_PASADA:%H:%M} UTC: no se hace nada.")
-        _salida_action("publicar", "false")
-        return 0
-    if a.si_falta and _ya_publicado(dia, os.environ.get("SITIO_URL")):
-        print(f"La web ya tiene la pasada del {dia}.")
-        _salida_action("publicar", "false")
-        return 0
+    if a.si_falta:
+        # GitHub lanza las programadas con horas de retraso, y pueden caer de
+        # madrugada, cuando la pasada del día nuevo aún no existe y Copernicus
+        # contesta 400. Entonces la más reciente que hay es la de ayer: del 09 al
+        # 12/12/2026 las programadas llegaron con 14-15 h de retraso, todas
+        # después de medianoche, no hacían nada y la web se quedó en la pasada
+        # del 08/12. Con una fecha pedida no se cambia de día.
+        if a.fecha is None and not _pasada_lista(dia, ahora):
+            ayer = dia - dt.timedelta(days=1)
+            print(f"La pasada del {dia} no estará lista hasta las {c.HORA_PASADA:%H:%M} UTC: se mira la del {ayer}.")
+            dia = ayer
+        if not _pasada_lista(dia, ahora):
+            print(f"La pasada del {dia} no estará lista hasta las {c.HORA_PASADA:%H:%M} UTC: no se hace nada.")
+            _salida_action("publicar", "false")
+            return 0
+        # Una más nueva tampoco se pisa: una manual puede haberse adelantado.
+        en_la_web = _pasada_en_la_web(os.environ.get("SITIO_URL"))
+        if en_la_web is not None and en_la_web >= dia:
+            print(f"La web ya tiene la pasada del {en_la_web}.")
+            _salida_action("publicar", "false")
+            return 0
     if a.datos:
         generar(dia, a.salida, a.datos, a.archivo)
     else:
